@@ -64,7 +64,6 @@ jobs:
       - name: 更新 hiddify-core 软件包元数据
         if: steps.upstream.outputs.changed == 'true'
         env:
-          UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
           UPSTREAM_VERSION: ${{ steps.upstream.outputs.version }}
         run: |
           makefile='hiddify-core/Makefile'
@@ -72,12 +71,10 @@ jobs:
           sed -i \
             -e "s/^PKG_VERSION:=.*/PKG_VERSION:=$UPSTREAM_VERSION/" \
             -e "s/^PKG_RELEASE:=.*/PKG_RELEASE:=1/" \
-            -e "s/^PKG_SOURCE_VERSION:=.*/PKG_SOURCE_VERSION:=$UPSTREAM_TAG/" \
             "$makefile"
 
           grep -Fx "PKG_VERSION:=$UPSTREAM_VERSION" "$makefile"
           grep -Fx "PKG_RELEASE:=1" "$makefile"
-          grep -Fx "PKG_SOURCE_VERSION:=$UPSTREAM_TAG" "$makefile"
 
           git diff --check
 
