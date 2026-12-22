@@ -146,6 +146,16 @@ return view.extend({
 		let features = data[1],
 		    hosts = data[2]?.hosts;
 
+		/* Newer LuCI wants the Hosts object itself (getIPHints/getMACHints),
+		 * older LuCI wants the plain hosts table. */
+		if (typeof fwtool.transformHostHints === 'function') {
+			try {
+				fwtool.transformHostHints('ipv4', hosts);
+			} catch (e) {
+				hosts = data[2];
+			}
+		}
+
 		/* a DNS server entry is an address or the "wan" keyword */
 		function validateDnsServer(section_id, value) {
 			if (!value || value === 'wan')
