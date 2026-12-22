@@ -19,6 +19,8 @@ import {
 	reconcileUrltestNodes, validation, HP_DIR, RUN_DIR
 } from 'homeproxy';
 
+import { apply_xhttp_extra, parse_object_node, parse_clash_yaml } from 'subscription_formats';
+
 /* UCI config start */
 const uci = cursor();
 
@@ -88,19 +90,6 @@ function service_action(action) {
 	return system([ '/etc/init.d/homeproxy', action ]);
 }
 
-/* Map an XHTTP xmux object onto the xhttp_xmux_* UCI options */
-function apply_xmux(config, prefix, xmux) {
-	if (!xmux)
-		return;
-
-	config[`${prefix}_max_concurrency`] = xmux.maxConcurrency || null;
-	config[`${prefix}_max_connections`] = xmux.maxConnections || null;
-	config[`${prefix}_c_max_reuse_times`] = xmux.cMaxReuseTimes || null;
-	config[`${prefix}_h_max_request_times`] = xmux.hMaxRequestTimes || null;
-	config[`${prefix}_h_max_reusable_secs`] = xmux.hMaxReusableSecs || null;
-	config[`${prefix}_h_keep_alive_period`] = xmux.hKeepAlivePeriod || null;
-}
-
 function parse_uri(uri) {
 	let config, url, params;
 
@@ -117,6 +106,11 @@ function parse_uri(uri) {
 				shadowsocks_plugin: uri.plugin,
 				shadowsocks_plugin_opts: uri.plugin_opts
 			};
+		}
+		else if (uri.nodetype in ['mihomo', 'singbox']) {
+			config = parse_object_node(uri, core_features);
+			if (!config)
+				log(sprintf('Skipping unsupported node: %s.', uri.name || uri.tag || 'NULL'));
 		}
 	} else if (type(uri) === 'string') {
 		uri = split(trim(uri), '://');
@@ -409,85 +403,7 @@ function parse_uri(uri) {
 					}
 				}
 
-				config.xhttp_method = xhttp_extra.uplinkHTTPMethod || xhttp_extra.method || params.method || null;
-				config.xhttp_domain_strategy = xhttp_extra.domainStrategy || params.domainStrategy || null;
-				if (xhttp_extra.headers) {
-					config.xhttp_headers = [];
-					for (let k, v in xhttp_extra.headers)
-						push(config.xhttp_headers, sprintf('%s: %s', k, v));
-				}
-
-				config.xhttp_padding_bytes = xhttp_extra.xPaddingBytes || params.paddingBytes || null;
-				config.xhttp_no_grpc_header = (xhttp_extra.noGRPCHeader === true || params.noGRPCHeader === '1') ? '1' : null;
-				config.xhttp_sc_max_each_post_bytes = xhttp_extra.scMaxEachPostBytes || params.scMaxEachPostBytes || null;
-				config.xhttp_sc_min_posts_interval_ms = xhttp_extra.scMinPostsIntervalMs || params.scMinPostsIntervalMs || null;
-				config.xhttp_sc_max_buffered_posts = xhttp_extra.scMaxBufferedPosts || null;
-				config.xhttp_sc_stream_up_server_secs = xhttp_extra.scStreamUpServerSecs || null;
-				config.xhttp_no_sse_header = (xhttp_extra.noSSEHeader === true) ? '1' : null;
-
-				config.xhttp_x_padding_obfs_mode = (xhttp_extra.xPaddingObfsMode === true) ? '1' : null;
-				config.xhttp_x_padding_placement = xhttp_extra.xPaddingPlacement || null;
-				config.xhttp_x_padding_key = xhttp_extra.xPaddingKey || null;
-				config.xhttp_x_padding_header = xhttp_extra.xPaddingHeader || null;
-				config.xhttp_x_padding_method = xhttp_extra.xPaddingMethod || null;
-
-				config.xhttp_session_placement = xhttp_extra.sessionPlacement || null;
-				config.xhttp_session_key = xhttp_extra.sessionKey || null;
-
-				config.xhttp_seq_placement = xhttp_extra.seqPlacement || null;
-				config.xhttp_seq_key = xhttp_extra.seqKey || null;
-
-				config.xhttp_uplink_data_placement = xhttp_extra.uplinkDataPlacement || null;
-				config.xhttp_uplink_data_key = xhttp_extra.uplinkDataKey || null;
-				config.xhttp_uplink_chunk_size = xhttp_extra.uplinkChunkSize || null;
-
-				if (xhttp_extra.downloadSettings || xhttp_extra.download) {
-					let dl = xhttp_extra.downloadSettings || xhttp_extra.download;
-					config.xhttp_download_host = dl.host || null;
-					config.xhttp_download_path = dl.path || null;
-					config.xhttp_download_server = dl.address || dl.server || null;
-					config.xhttp_download_server_port = dl.port || dl.server_port || null;
-					config.xhttp_download_domain_strategy = dl.domainStrategy || null;
-					config.xhttp_download_padding_bytes = dl.xPaddingBytes || null;
-					config.xhttp_download_method = dl.uplinkHTTPMethod || dl.method || null;
-					config.xhttp_download_no_grpc_header = (dl.noGRPCHeader === true) ? '1' : null;
-					config.xhttp_download_no_sse_header = (dl.noSSEHeader === true) ? '1' : null;
-					config.xhttp_download_sc_max_each_post_bytes = dl.scMaxEachPostBytes || null;
-					config.xhttp_download_sc_min_posts_interval_ms = dl.scMinPostsIntervalMs || null;
-					config.xhttp_download_sc_max_buffered_posts = dl.scMaxBufferedPosts || null;
-					config.xhttp_download_sc_stream_up_server_secs = dl.scStreamUpServerSecs || null;
-					if (dl.tlsSettings || dl.security === 'tls') {
-						config.xhttp_download_tls = '1';
-						config.xhttp_download_tls_server_name = dl.tlsSettings?.serverName || null;
-						const dl_alpn = dl.tlsSettings?.alpn;
-						config.xhttp_download_tls_alpn = isEmpty(dl_alpn) ? null :
-							((type(dl_alpn) === 'array') ? dl_alpn : split(dl_alpn, ','));
-						config.xhttp_download_tls_insecure =
-							(dl.tlsSettings?.allowInsecure === true || dl.tlsSettings?.insecure === true) ? '1' : null;
-					}
-					if (dl.headers) {
-						config.xhttp_download_headers = [];
-						for (let k, v in dl.headers)
-							push(config.xhttp_download_headers, sprintf('%s: %s', k, v));
-					}
-					config.xhttp_download_x_padding_obfs_mode = (dl.xPaddingObfsMode === true) ? '1' : null;
-					config.xhttp_download_x_padding_placement = dl.xPaddingPlacement || null;
-					config.xhttp_download_x_padding_key = dl.xPaddingKey || null;
-					config.xhttp_download_x_padding_header = dl.xPaddingHeader || null;
-					config.xhttp_download_x_padding_method = dl.xPaddingMethod || null;
-					config.xhttp_download_session_placement = dl.sessionPlacement || null;
-					config.xhttp_download_session_key = dl.sessionKey || null;
-					config.xhttp_download_seq_placement = dl.seqPlacement || null;
-					config.xhttp_download_seq_key = dl.seqKey || null;
-					config.xhttp_download_uplink_data_placement = dl.uplinkDataPlacement || null;
-					config.xhttp_download_uplink_data_key = dl.uplinkDataKey || null;
-					config.xhttp_download_uplink_chunk_size = dl.uplinkChunkSize || null;
-					if (dl.xmux)
-						apply_xmux(config, 'xhttp_download_xmux', dl.xmux);
-				}
-
-				if (xhttp_extra.xmux)
-					apply_xmux(config, 'xhttp_xmux', xhttp_extra.xmux);
+				apply_xhttp_extra(config, xhttp_extra, params);
 
 				break;
 			}
@@ -602,6 +518,67 @@ function parse_uri(uri) {
 	return config;
 }
 
+/* Accept a plain or base64 body in any of the supported formats */
+function extract_nodes(body) {
+	function tag(items, nodetype) {
+		items = filter(items, (i) => type(i) === 'object');
+		for (let i in items)
+			i.nodetype = nodetype;
+		return items;
+	}
+
+	function from_text(text) {
+		let data;
+		try {
+			data = json(text);
+		} catch(e) {}
+
+		if (type(data) === 'object') {
+			if (type(data.outbounds) === 'array')
+				return tag(filter(data.outbounds, (o) => o?.server), 'singbox');
+			if (type(data.proxies) === 'array')
+				return tag(data.proxies, 'mihomo');
+			data = data.servers;
+		}
+		if (type(data) === 'array') {
+			/* A JSON array of share links */
+			if (type(data[0]) === 'string')
+				return filter(data, (i) => type(i) === 'string');
+
+			if (data[0]?.server && data[0]?.method)
+				return tag(data, 'sip008');
+			return tag(data, length(filter(data, (i) => type(i) === 'object' && i.server_port)) ? 'singbox' : 'mihomo');
+		}
+
+		if (match(text, /(^|\n)proxies:/)) {
+			try {
+				return tag(parse_clash_yaml(text), 'mihomo');
+			} catch(e) {
+				log(sprintf('Failed to parse the Clash configuration: %s.', e.message));
+				return [];
+			}
+		}
+
+		return null;
+	}
+
+	let nodes = from_text(body);
+	if (nodes)
+		return nodes;
+
+	if (!match(body, /(^|\n)[a-z0-9]+:\/\//)) {
+		body = decodeBase64Str(body);
+		if (!body)
+			return [];
+
+		nodes = from_text(trim(body));
+		if (nodes)
+			return nodes;
+	}
+
+	return split(trim(replace(body, / /g, '_')), '\n');
+}
+
 function main() {
 	if (via_proxy !== '1') {
 		log('Stopping service...');
@@ -620,17 +597,7 @@ function main() {
 			continue;
 		}
 
-		let nodes;
-		try {
-			nodes = json(res).servers || json(res);
-
-			/* Shadowsocks SIP008 format */
-			if (nodes[0].server && nodes[0].method)
-				map(nodes, (_, i) => nodes[i].nodetype = 'sip008');
-		} catch(e) {
-			nodes = decodeBase64Str(res);
-			nodes = nodes ? split(trim(replace(nodes, / /g, '_')), '\n') : [];
-		}
+		const nodes = extract_nodes(trim(res));
 
 		let count = 0;
 		for (let node in nodes) {

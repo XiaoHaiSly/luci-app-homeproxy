@@ -9,4 +9,4 @@ for i in "china_ip4" "china_ip6"; do
 	"$SCRIPTS_DIR"/update_resources.sh "$i"
 done
 
-"$SCRIPTS_DIR"/update_subscriptions.uc
+"$SCRIPTS_DIR"/update_subscriptions.sh
