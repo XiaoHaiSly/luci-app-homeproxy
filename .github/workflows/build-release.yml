@@ -60,7 +60,7 @@ jobs:
             arch_suffix: arm64
             sdk_base: releases/24.10-SNAPSHOT
             sdk_path: qualcommax/ipq807x
-            sdk_prefix: immortalwrt-sdk-24.10-SNAPSHOT-qualcommax-ipq807x_gcc-13.3.0_
+            sdk_prefix: immortalwrt-sdk-24.10-SNAPSHOT-qualcommax-ipq807x_
             target: qualcommax
             subtarget: ipq807x
           - platform_name: AMD64
@@ -68,7 +68,7 @@ jobs:
             arch_suffix: x86_64
             sdk_base: releases/24.10-SNAPSHOT
             sdk_path: x86/64
-            sdk_prefix: immortalwrt-sdk-24.10-SNAPSHOT-x86-64_gcc-13.3.0_
+            sdk_prefix: immortalwrt-sdk-24.10-SNAPSHOT-x86-64_
             target: x86
             subtarget: '64'
 
@@ -141,8 +141,17 @@ jobs:
         run: |
           cd "$SDK_ROOT"
           rm -rf feeds/packages/lang/golang
-          git clone --depth=1 -b 27.x https://github.com/sbwml/packages_lang_golang.git feeds/packages/lang/golang
-          ./scripts/feeds install -f golang
+          mkdir -p feeds/packages/lang/golang
+
+          git clone --depth=1 --filter=blob:none --sparse \
+            https://github.com/openwrt/packages.git "$RUNNER_TEMP/openwrt-packages"
+          cd "$RUNNER_TEMP/openwrt-packages"
+          git sparse-checkout set lang/golang
+          cp -a lang/golang/. "$SDK_ROOT/feeds/packages/lang/golang/"
+
+          cd "$SDK_ROOT"
+          ./scripts/feeds update -i -a
+          ./scripts/feeds install -a
 
       - name: Configure packages
         run: |
@@ -152,7 +161,6 @@ jobs:
           CONFIG_TARGET_MULTI_PROFILE=y
           CONFIG_DEVEL=y
           CONFIG_BUILD_LOG=y
-          CONFIG_PACKAGE_golang=y
           CONFIG_PACKAGE_hiddify-core=m
           CONFIG_PACKAGE_luci-app-homeproxy=m
           CONFIG_PACKAGE_luci-i18n-homeproxy-zh-cn=m
